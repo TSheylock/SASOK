@@ -22,6 +22,11 @@ export function DocsPage() {
       </section>
       <section className="panel">
         <h2>{ru ? "3. Модель данных" : "3. Data Model"}</h2>
+        <p className="muted">
+          {ru
+            ? "Ниже — целевая архитектура. Этот прототип хранит локальные снимки и не реализует EthicalEvent API."
+            : "The schema below is target architecture. This prototype stores local snapshots and does not implement the EthicalEvent API."}
+        </p>
         <pre>{`interface EthicalEvent {
   event_id: string;
   agent_id: string;
@@ -45,8 +50,8 @@ export function DocsPage() {
         <h2>{ru ? "5. Интеграция" : "5. Integration"}</h2>
         <p>
           {ru
-            ? "Внешние приложения могут читать репутацию агента как Moral Oracle: ethics_score, флаги bias/harm/privacy и статус trusted."
-            : "External dApps can query agent reputation as a Moral Oracle: ethics_score, bias/harm/privacy flags, and trusted status."}
+            ? "Целевая архитектура: внешние приложения смогут читать репутацию агента как Moral Oracle. Эти API в текущем прототипе недоступны."
+            : "Target architecture: external dApps will query agent reputation as a Moral Oracle. These APIs are not available in this prototype."}
         </p>
         <pre>{`GET /agent/{id}/reputation
 GET /event/{hash}

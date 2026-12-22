@@ -38,27 +38,45 @@ export function DashboardPage() {
   );
   const entropy = latest?.entropy ?? shannonEntropy(sasok.emotions);
   const coherence = Math.round((latest?.coherence ?? liveScore.coherence) * 100);
-  const intensity = latest ? latest.intensity * 100 : intensityOf(sasok.emotions);
+  const intensity = intensityOf(sasok.emotions);
   const address = sasok.wallet?.address ?? "0x";
+  const [copyFailed, setCopyFailed] = useState(false);
 
   async function copyAddress() {
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setCopyFailed(false);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
   }
 
   return (
     <div className="stack">
       <section className="panel">
         <div className="row">
-          <div>
+          <div className="address-block">
             <div className="tiny">{copy.online}</div>
             <div className="mono">{shortAddress(address)} · ECDSA P-256</div>
+            <label className="tiny" htmlFor="wallet-address">
+              {sasok.lang === "ru" ? "Полный адрес" : "Full address"}
+            </label>
+            <input id="wallet-address" type="text" readOnly value={address} />
           </div>
           <button className="btn" type="button" onClick={() => void copyAddress()}>
             {copied ? copy.copied : copy.copy}
           </button>
         </div>
+        {copyFailed && (
+          <p className="warn">
+            {sasok.lang === "ru"
+              ? "Буфер обмена недоступен. Скопируйте полный адрес из поля выше."
+              : "Clipboard is unavailable. Copy the full address from the field above."}
+          </p>
+        )}
       </section>
 
       <section className="panel">
@@ -88,18 +106,40 @@ export function DashboardPage() {
           <button
             className={`btn ${sasok.consent.camera ? "primary" : ""}`}
             type="button"
-            onClick={() => sasok.setConsent({ camera: !sasok.consent.camera, analysis: true })}
+            onClick={() => {
+              if (!sasok.consent.analysis) {
+                setConsentTried(true);
+                return;
+              }
+              sasok.setConsent({ camera: !sasok.consent.camera });
+            }}
           >
             {copy.camera}
           </button>
           <button
             className={`btn ${sasok.consent.microphone ? "primary" : ""}`}
             type="button"
-            onClick={() => sasok.setConsent({ microphone: !sasok.consent.microphone, analysis: true })}
+            onClick={() => {
+              if (!sasok.consent.analysis) {
+                setConsentTried(true);
+                return;
+              }
+              sasok.setConsent({ microphone: !sasok.consent.microphone });
+            }}
           >
             {copy.mic}
           </button>
-          <button className="btn" type="button" onClick={sasok.analyze}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              if (!sasok.consent.analysis) {
+                setConsentTried(true);
+                return;
+              }
+              sasok.analyze();
+            }}
+          >
             {copy.analyze}
           </button>
           <button
@@ -268,9 +308,9 @@ export function DashboardPage() {
 
           <section className="panel">
             <h2>{copy.privacy}</h2>
-            <div className="kv"><span>Encryption</span><span>AES-GCM local · TFHE target</span></div>
+            <div className="kv"><span>Encryption</span><span>local storage unencrypted · TFHE target</span></div>
             <div className="kv"><span>Protocol</span><span>ECDSA P-256 / SHA-256</span></div>
-            <div className="kv"><span>Raw biometrics</span><span className="ok">not stored</span></div>
+            <div className="kv"><span>Raw biometrics</span><span className="ok">processed in memory, not stored</span></div>
             <div className="kv"><span>Key Mgmt</span><span>browser WebCrypto</span></div>
             <p className="tiny">{copy.demoCrypto}</p>
           </section>

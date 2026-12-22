@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,7 +13,14 @@ import { analyzeText } from "../lib/lexicon";
 import { dominantEmotion, mixVectors, normalizeVector } from "../lib/emotions";
 import { computeResonance } from "../lib/resonance";
 import { sha256Short } from "../lib/crypto";
-import { clearSasokStorage, loadJson, saveJson } from "../lib/storage";
+import {
+  clearSasokStorage,
+  historyStorageKey,
+  loadHistory,
+  loadJson,
+  saveHistory,
+  saveJson,
+} from "../lib/storage";
 import { createWallet, signPayload } from "../lib/wallet";
 import {
   EMPTY_VECTOR,
@@ -65,6 +73,10 @@ const DEFAULT_CONSENT: ConsentState = {
   updatedAt: 0,
 };
 
+function applyDocumentLang(lang: Lang) {
+  document.documentElement.lang = lang;
+}
+
 export function SasokProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [lang, setLangState] = useState<Lang>("ru");
@@ -81,33 +93,45 @@ export function SasokProvider({ children }: { children: ReactNode }) {
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>("empathic");
   const [presenceScore, setPresenceScore] = useState(0.55);
   const [voiceEnergy, setVoiceEnergy] = useState(0.4);
+  const generationRef = useRef(0);
+
+  const publishHistory = useCallback(async (nextSnapshots: Snapshot[], nextChain: ChainBlock[]) => {
+    setSnapshots(nextSnapshots);
+    setChain(nextChain);
+    setChainValid(await verifyChain(nextChain));
+    if (nextSnapshots[0]) setEmotions(nextSnapshots[0].emotions);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const storedLang = loadJson<Lang>("lang", "ru");
       const storedConsent = loadJson<ConsentState>("consent", DEFAULT_CONSENT);
-      const storedSnapshots = loadJson<Snapshot[]>("snapshots", []);
-      const storedChain = loadJson<ChainBlock[]>("chain", []);
+      const history = loadHistory<Snapshot, ChainBlock>({ snapshots: [], chain: [] });
       let storedWallet = loadJson<WalletState | null>("wallet", null);
       if (!storedWallet) {
-        storedWallet = await createWallet();
+        const created = await createWallet();
+        if (cancelled) return;
+        storedWallet = created;
         saveJson("wallet", storedWallet);
       }
-      let nextChain = storedChain;
+      let nextChain = history.chain;
       if (nextChain.length === 0) {
-        nextChain = [await createGenesis(storedWallet.address)];
-        saveJson("chain", nextChain);
+        const genesis = await createGenesis(storedWallet.address);
+        if (cancelled) return;
+        nextChain = [genesis];
+        saveHistory({ snapshots: history.snapshots, chain: nextChain });
       }
       const valid = await verifyChain(nextChain);
       if (cancelled) return;
       setLangState(storedLang);
+      applyDocumentLang(storedLang);
       setConsentState(storedConsent);
-      setSnapshots(storedSnapshots);
+      setSnapshots(history.snapshots);
       setWallet(storedWallet);
       setChain(nextChain);
       setChainValid(valid);
-      if (storedSnapshots[0]) setEmotions(storedSnapshots[0].emotions);
+      if (history.snapshots[0]) setEmotions(history.snapshots[0].emotions);
       setReady(true);
     })();
     return () => {
@@ -115,34 +139,62 @@ export function SasokProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== historyStorageKey()) return;
+      const history = loadHistory<Snapshot, ChainBlock>({ snapshots: [], chain: [] });
+      void publishHistory(history.snapshots, history.chain);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [publishHistory]);
+
   const persistLang = useCallback((next: Lang) => {
     setLangState(next);
+    applyDocumentLang(next);
     saveJson("lang", next);
   }, []);
 
+  const setConsent = useCallback((patch: Partial<ConsentState>) => {
+    setConsentState((current) => {
+      const next = { ...current, ...patch, updatedAt: Date.now() };
+      saveJson("consent", next);
+      return next;
+    });
+    if (patch.camera === false) setPresenceScore(0.55);
+    if (patch.microphone === false) setVoiceEnergy(0.4);
+  }, []);
+
   const analyze = useCallback(() => {
+    if (!consent.analysis) return;
     const textVector = analyzeText(text);
     setEmotions((current) => (useSliders ? mixVectors(textVector, current, 0.65) : textVector));
-  }, [text, useSliders]);
+  }, [consent.analysis, text, useSliders]);
 
   useEffect(() => {
-    if (!live || !text.trim() || useSliders) return;
+    if (!consent.analysis || !live || !text.trim() || useSliders) return;
     const handle = window.setTimeout(() => {
       setEmotions(analyzeText(text));
     }, 280);
     return () => window.clearTimeout(handle);
-  }, [live, text, useSliders]);
+  }, [consent.analysis, live, text, useSliders]);
 
   const recordSnapshot = useCallback(async () => {
     if (!wallet || !consent.analysis) return;
+    const generation = generationRef.current;
     setMining(true);
     try {
       const textVector = analyzeText(text);
-      const vector = normalizeVector(useSliders ? mixVectors(textVector, emotions, 0.65) : emotions);
-      const previous = snapshots[0]?.emotions;
-      const presence = consent.camera || consent.microphone
-        ? Math.min(1, 0.35 + presenceScore * 0.4 + voiceEnergy * 0.25)
-        : 0.58;
+      const sourceVector = !useSliders && text.trim() ? textVector : emotions;
+      const vector = normalizeVector(useSliders ? mixVectors(textVector, emotions, 0.65) : sourceVector);
+      const history = loadHistory<Snapshot, ChainBlock>({ snapshots, chain });
+      const previous = history.snapshots[0]?.emotions;
+      const cameraScore = consent.camera ? presenceScore : 0;
+      const micScore = consent.microphone ? voiceEnergy : 0;
+      const presence =
+        consent.camera || consent.microphone
+          ? Math.min(1, 0.35 + cameraScore * 0.4 + micScore * 0.25)
+          : 0.58;
       const scored = computeResonance({
         emotions: vector,
         previous,
@@ -152,7 +204,7 @@ export function SasokProvider({ children }: { children: ReactNode }) {
       const dominant = dominantEmotion(vector);
       const timestamp = Date.now();
       const id = `ses-${timestamp.toString(36)}`;
-      const vectorId = `EVec-${(await sha256Short(`${id}:${wallet.address}`, 8))}`;
+      const vectorId = `EVec-${await sha256Short(`${id}:${wallet.address}`, 8)}`;
       const snapshot: Snapshot = {
         id,
         timestamp,
@@ -173,17 +225,21 @@ export function SasokProvider({ children }: { children: ReactNode }) {
         vectorId,
       };
       const signature = await signPayload(wallet, JSON.stringify(snapshot));
-      const qEmotionalId = `qEID-${dominant.toUpperCase()}-${(await sha256Short(signature, 12))}-${chain.length}-${wallet.address.slice(2, 6)}`;
-      const prev = chain[chain.length - 1];
+      if (generationRef.current !== generation) return;
+      const latest = loadHistory<Snapshot, ChainBlock>({ snapshots: history.snapshots, chain: history.chain });
+      const prev = latest.chain[latest.chain.length - 1];
+      if (!prev) return;
+      const qEmotionalId = `qEID-${dominant.toUpperCase()}-${await sha256Short(signature, 12)}-${latest.chain.length}-${wallet.address.slice(2, 6)}`;
       const block = await mineBlock(prev, snapshot, signature, qEmotionalId);
-      const nextSnapshots = [snapshot, ...snapshots].slice(0, 48);
-      const nextChain = [...chain, block];
+      if (generationRef.current !== generation) return;
+      const nextSnapshots = [snapshot, ...latest.snapshots].slice(0, 48);
+      const nextChain = [...latest.chain, block];
+      if (!saveHistory({ snapshots: nextSnapshots, chain: nextChain })) return;
+      if (generationRef.current !== generation) return;
       setSnapshots(nextSnapshots);
       setChain(nextChain);
       setEmotions(vector);
       setChainValid(await verifyChain(nextChain));
-      saveJson("snapshots", nextSnapshots);
-      saveJson("chain", nextChain);
     } finally {
       setMining(false);
     }
@@ -200,12 +256,12 @@ export function SasokProvider({ children }: { children: ReactNode }) {
   ]);
 
   const resetAll = useCallback(async () => {
+    generationRef.current += 1;
     clearSasokStorage();
     const nextWallet = await createWallet();
     const genesis = await createGenesis(nextWallet.address);
     saveJson("wallet", nextWallet);
-    saveJson("chain", [genesis]);
-    saveJson("snapshots", []);
+    saveHistory({ snapshots: [], chain: [genesis] });
     saveJson("consent", DEFAULT_CONSENT);
     setWallet(nextWallet);
     setChain([genesis]);
@@ -213,6 +269,8 @@ export function SasokProvider({ children }: { children: ReactNode }) {
     setConsentState(DEFAULT_CONSENT);
     setEmotions({ ...EMPTY_VECTOR });
     setText("");
+    setPresenceScore(0.55);
+    setVoiceEnergy(0.4);
     setChainValid(true);
   }, []);
 
@@ -240,13 +298,7 @@ export function SasokProvider({ children }: { children: ReactNode }) {
       setEmotion: (key, value) =>
         setEmotions((current) => ({ ...current, [key]: Math.min(100, Math.max(0, value)) })),
       setMirrorMode,
-      setConsent: (patch) => {
-        setConsentState((current) => {
-          const next = { ...current, ...patch, updatedAt: Date.now() };
-          saveJson("consent", next);
-          return next;
-        });
-      },
+      setConsent,
       setPresenceScore,
       setVoiceEnergy,
       analyze,
@@ -270,6 +322,7 @@ export function SasokProvider({ children }: { children: ReactNode }) {
       presenceScore,
       voiceEnergy,
       persistLang,
+      setConsent,
       analyze,
       recordSnapshot,
       resetAll,

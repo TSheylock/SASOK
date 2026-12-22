@@ -13,6 +13,12 @@ describe("analyzeText", () => {
   it("detects fear", () => {
     expect(dominantEmotion(analyzeText("Мне страшно и тревожно"))).toBe("fear");
   });
+
+  it("does not treat unrelated prefixes as emotion words", () => {
+    expect(dominantEmotion(analyzeText("I made a plan"))).not.toBe("anger");
+    expect(analyzeText("hopeless").anticipation).toBe(12);
+    expect(dominantEmotion(analyzeText("I am mad"))).toBe("anger");
+  });
 });
 
 describe("computeResonance", () => {

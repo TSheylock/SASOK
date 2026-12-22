@@ -43,8 +43,8 @@ export function GdprPage() {
         <h2>{ru ? "Права субъекта" : "Data subject rights"}</h2>
         <p>
           {ru
-            ? "Сырые кадры и аудио не пишутся в память приложения. Можно удалить локальный кошелёк, цепочку и снимки."
-            : "Raw frames and audio are not written into application memory. You can delete the local wallet, chain, and snapshots."}
+            ? "Кадры и аудио обрабатываются кратковременно в памяти приложения и не записываются на диск. Можно удалить локальный кошелёк, цепочку и снимки."
+            : "Frames and audio are processed transiently in application memory and are not written to disk. You can delete the local wallet, chain, and snapshots."}
         </p>
         <button className="btn" type="button" onClick={() => void resetAll()}>
           {ru ? "Удалить локальные данные" : "Delete local data"}

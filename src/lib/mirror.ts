@@ -1,3 +1,4 @@
+import { EMOTION_LABELS } from "./emotions";
 import type { EmotionKey, Lang, MirrorMode } from "./types";
 
 export const MIRROR_MODES: MirrorMode[] = ["empathic", "analytical", "provocative", "protective"];
@@ -59,27 +60,28 @@ export function mirrorMessage(
   lang: Lang,
 ): string {
   const n = intensity.toFixed(0);
+  const label = EMOTION_LABELS[emotion][lang];
   if (mode === "empathic") {
     return lang === "ru" ? EMPATHIC_RU[emotion](Number(n)) : EMPATHIC_EN[emotion](Number(n));
   }
   if (mode === "analytical") {
     const high = intensity > 60;
     if (lang === "ru") {
-      return `[АНАЛИТИКА] Доминантная эмоция: ${emotion.toUpperCase()} (${intensity.toFixed(1)}%). Паттерн указывает на активацию ${high ? "симпатической" : "парасимпатической"} нервной системы. Рекомендация: ${intensity > 70 ? "снизить нагрузку и вернуть дыхание" : "поддерживать текущий баланс"}.`;
+      return `[АНАЛИТИКА] Доминантная эмоция: ${label} (${intensity.toFixed(1)}%). Паттерн указывает на активацию ${high ? "симпатической" : "парасимпатической"} нервной системы. Рекомендация: ${intensity > 70 ? "снизить нагрузку и вернуть дыхание" : "поддерживать текущий баланс"}.`;
     }
-    return `[ANALYSIS] Dominant emotion: ${emotion.toUpperCase()} (${intensity.toFixed(1)}%). Pattern suggests ${high ? "sympathetic" : "parasympathetic"} activation. Recommendation: ${intensity > 70 ? "reduce load and restore breathing" : "keep the current balance"}.`;
+    return `[ANALYSIS] Dominant emotion: ${label} (${intensity.toFixed(1)}%). Pattern suggests ${high ? "sympathetic" : "parasympathetic"} activation. Recommendation: ${intensity > 70 ? "reduce load and restore breathing" : "keep the current balance"}.`;
   }
   if (mode === "provocative") {
     return lang === "ru"
-      ? `Интересно — ${emotion} на ${n}%. Но это поверхностный слой. Что скрывается за этой эмоцией?`
-      : `Interesting — ${emotion} at ${n}%. That is the surface layer. What sits underneath it?`;
+      ? `Интересно — ${label} на ${n}%. Но это поверхностный слой. Что скрывается за этой эмоцией?`
+      : `Interesting — ${label} at ${n}%. That is the surface layer. What sits underneath it?`;
   }
   if (intensity > 75) {
     return lang === "ru"
-      ? `⚠ Высокий уровень ${emotion} (${n}%). Протокол стабилизации: дыхание 4-7-8. Вдох 4 сек → задержка 7 сек → выдох 8 сек.`
-      : `⚠ High ${emotion} (${n}%). Stabilization protocol: 4-7-8 breathing. Inhale 4s → hold 7s → exhale 8s.`;
+      ? `⚠ Высокий уровень: ${label} (${n}%). Протокол стабилизации: дыхание 4-7-8. Вдох 4 сек → задержка 7 сек → выдох 8 сек.`
+      : `⚠ High ${label} (${n}%). Stabilization protocol: 4-7-8 breathing. Inhale 4s → hold 7s → exhale 8s.`;
   }
   return lang === "ru"
-    ? `✅ Эмоциональный фон стабилен. ${emotion} в пределах наблюдения (${n}%).`
-    : `✅ Emotional field is stable. ${emotion} is within monitoring range (${n}%).`;
+    ? `✅ Эмоциональный фон стабилен. ${label} в пределах наблюдения (${n}%).`
+    : `✅ Emotional field is stable. ${label} is within monitoring range (${n}%).`;
 }

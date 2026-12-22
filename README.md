@@ -41,7 +41,7 @@ SASOK/
 ├── src/                  # EthicsChain UI and PoE engine
 ├── contracts/            # CoherencePayroll.sol research module
 ├── frontend/             # Earlier CoFi HTML sketch
-├── hardhat.config.js
+├── hardhat.config.cjs
 └── README.md
 ```
 
