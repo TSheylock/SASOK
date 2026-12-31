@@ -20,6 +20,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavLink to="/" end className={({ isActive }) => (isActive ? "active" : "")}>
             {copy.navHome}
           </NavLink>
+          <NavLink to="/karabakh" className={({ isActive }) => (isActive ? "active" : "")}>
+            {copy.navKarabakh}
+          </NavLink>
           <NavLink to="/docs" className={({ isActive }) => (isActive ? "active" : "")}>
             {copy.navDocs}
           </NavLink>

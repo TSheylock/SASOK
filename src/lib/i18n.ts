@@ -10,6 +10,7 @@ const STRINGS = {
     navPayroll: "Payroll",
     navGdpr: "GDPR",
     navAbout: "О проекте",
+    navKarabakh: "Карабах",
     live: "LIVE",
     paused: "PAUSED",
     snaps: "snaps",
@@ -33,7 +34,7 @@ const STRINGS = {
     memory: "Когнитивная память",
     captureTitle: "Добровольный снимок",
     captureHint:
-      "Опишите состояние своими словами или выставьте уровни эмоций. Сырые кадры и голос не сохраняются и не отправляются на сервер.",
+      "Опишите состояние своими словами или выставьте уровни эмоций. Кадры и голос обрабатываются в памяти и не сохраняются.",
     placeholder: "Например: сегодня спокойно и радостно, жду встречу…",
     analyze: "Анализировать",
     snapshot: "Записать Proof-of-Emotion",
@@ -59,6 +60,7 @@ const STRINGS = {
     navPayroll: "Payroll",
     navGdpr: "GDPR",
     navAbout: "About",
+    navKarabakh: "Karabakh",
     live: "LIVE",
     paused: "PAUSED",
     snaps: "snaps",
@@ -82,7 +84,7 @@ const STRINGS = {
     memory: "Cognitive memory",
     captureTitle: "Voluntary snapshot",
     captureHint:
-      "Describe your state in words or set emotion levels. Raw frames and audio are never stored or uploaded.",
+      "Describe your state in words or set emotion levels. Frames and audio are processed in memory and are not stored.",
     placeholder: "For example: calm and glad today, looking forward to a meeting…",
     analyze: "Analyze",
     snapshot: "Record Proof-of-Emotion",

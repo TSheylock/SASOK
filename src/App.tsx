@@ -4,6 +4,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DocsPage } from "./pages/DocsPage";
 import { GdprPage } from "./pages/GdprPage";
+import { KarabakhPage } from "./pages/KarabakhPage";
 import { PayrollPage } from "./pages/PayrollPage";
 import { useSasok } from "./state/store";
 
@@ -22,6 +23,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/karabakh" element={<KarabakhPage />} />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
         <Route path="/gdpr" element={<GdprPage />} />
