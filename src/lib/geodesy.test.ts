@@ -3,6 +3,7 @@ import {
   float32EcefErrorMeters,
   geodeticToEcef,
   geodeticToEnu,
+  surfaceDistanceMeters,
   WGS84_A,
 } from "./geodesy";
 import { SOURCE_BUILDINGS, PROVISIONAL_SITE } from "../data/karabakh";
@@ -27,6 +28,17 @@ describe("geodesy", () => {
 
   it("shows measurable float32 ECEF error in Baku", () => {
     expect(float32EcefErrorMeters({ lat: 40.4093, lon: 49.8671, h: 0 })).toBeGreaterThan(0.05);
+  });
+
+  it("measures surface distance beyond the local ENU tangent plane", () => {
+    const mosque = { lat: 40.065824, lon: 46.903827 };
+    const newYork = { lat: 40.7128, lon: -74.006 };
+    const surface = surfaceDistanceMeters(mosque, newYork);
+    const enu = geodeticToEnu({ ...newYork, h: 0 }, { ...mosque, h: 0 });
+    const tangent = Math.hypot(enu.east, enu.north);
+    expect(surface).toBeGreaterThan(9_000_000);
+    expect(surface).toBeLessThan(9_500_000);
+    expect(tangent).toBeLessThan(surface - 1_000_000);
   });
 });
 

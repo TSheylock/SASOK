@@ -132,7 +132,8 @@ textarea, input[type="text"] {
 }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sliders { display: grid; gap: 8px; margin-top: 12px; }
-.slider-row { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; }
+.slider-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 48px; gap: 8px; align-items: center; }
+.slider-row input[type="range"] { width: 100%; min-width: 0; margin: 0; }
 .bar {
   height: 8px;
   background: #1a2638;

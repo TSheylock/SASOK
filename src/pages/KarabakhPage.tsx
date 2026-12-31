@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PlotCanvas } from "../components/PlotCanvas";
 import { SourceMap } from "../components/SourceMap";
 import { PROVISIONAL_SITE, SOURCE_BUILDINGS } from "../data/karabakh";
-import { float32EcefErrorMeters, geodeticToEnu } from "../lib/geodesy";
+import { float32EcefErrorMeters, surfaceDistanceMeters } from "../lib/geodesy";
 import {
   schematicPlacements,
   signExport,
@@ -17,25 +17,47 @@ export function KarabakhPage() {
   const ru = lang === "ru";
   const placements = useMemo(() => schematicPlacements(SOURCE_BUILDINGS), []);
   const [registry, setRegistry] = useState<RegistryEntry[]>([]);
+  const [signing, setSigning] = useState(false);
+  const [signFailed, setSignFailed] = useState(false);
   const [status, setStatus] = useState<
     | { kind: "gps"; distance: number; accuracy: number }
     | { kind: "gps-failed" }
     | { kind: "gps-missing" }
     | { kind: "registry-ok" }
     | { kind: "registry-fail" }
+    | { kind: "registry-incomplete" }
+    | { kind: "registry-sign-failed" }
     | null
   >(null);
   const reference = SOURCE_BUILDINGS.find((item) => item.reference)!;
   const referencePack = toTapoExport(reference);
 
   useEffect(() => {
-    if (!wallet) return;
+    if (!wallet) {
+      setRegistry([]);
+      setSigning(false);
+      setSignFailed(false);
+      return;
+    }
     let cancelled = false;
+    setRegistry([]);
+    setSigning(true);
+    setSignFailed(false);
     (async () => {
-      const entries = await Promise.all(
-        SOURCE_BUILDINGS.map((building) => signExport(wallet, toTapoExport(building))),
-      );
-      if (!cancelled) setRegistry(entries);
+      try {
+        const entries = await Promise.all(
+          SOURCE_BUILDINGS.map((building) => signExport(wallet, toTapoExport(building))),
+        );
+        if (!cancelled) setRegistry(entries);
+      } catch {
+        if (!cancelled) {
+          setRegistry([]);
+          setSignFailed(true);
+          setStatus({ kind: "registry-sign-failed" });
+        }
+      } finally {
+        if (!cancelled) setSigning(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -52,16 +74,10 @@ export function KarabakhPage() {
         const here = {
           lat: position.coords.latitude,
           lon: position.coords.longitude,
-          h: position.coords.altitude ?? 0,
         };
-        const enu = geodeticToEnu(here, {
-          lat: reference.y,
-          lon: reference.x,
-          h: 0,
-        });
         setStatus({
           kind: "gps",
-          distance: Math.hypot(enu.east, enu.north),
+          distance: surfaceDistanceMeters(here, { lat: reference.y, lon: reference.x }),
           accuracy: position.coords.accuracy,
         });
       },
@@ -80,11 +96,26 @@ export function KarabakhPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const registryReady =
+    !signing &&
+    !signFailed &&
+    registry.length === SOURCE_BUILDINGS.length &&
+    SOURCE_BUILDINGS.every((building) => registry.some((entry) => entry.buildingId === building.id));
+
   async function verifyAll() {
     if (!wallet) return;
+    if (signFailed) {
+      setStatus({ kind: "registry-sign-failed" });
+      return;
+    }
+    if (!registryReady) {
+      setStatus({ kind: "registry-incomplete" });
+      return;
+    }
     const checks = await Promise.all(
       registry.map((entry) => {
-        const building = SOURCE_BUILDINGS.find((item) => item.id === entry.buildingId)!;
+        const building = SOURCE_BUILDINGS.find((item) => item.id === entry.buildingId);
+        if (!building) return false;
         return verifyRegistryEntry(wallet, toTapoExport(building), entry);
       }),
     );
@@ -100,6 +131,14 @@ export function KarabakhPage() {
     }
     if (status.kind === "registry-fail") {
       return ru ? "Проверка реестра не прошла." : "Registry verification failed.";
+    }
+    if (status.kind === "registry-incomplete") {
+      return ru
+        ? "Реестр ещё подписывается. Дождитесь всех трёх записей."
+        : "The registry is still being signed. Wait for all three records.";
+    }
+    if (status.kind === "registry-sign-failed") {
+      return ru ? "Не удалось подписать реестр." : "Could not sign the registry.";
     }
     const distance =
       status.distance >= 1000
@@ -185,8 +224,19 @@ export function KarabakhPage() {
           <button className="btn" type="button" onClick={downloadExport}>
             tapoExport
           </button>
-          <button className="btn primary" type="button" onClick={() => void verifyAll()}>
-            {ru ? "Проверить реестр SASOK" : "Verify SASOK registry"}
+          <button
+            className="btn primary"
+            type="button"
+            disabled={!registryReady}
+            onClick={() => void verifyAll()}
+          >
+            {signing
+              ? ru
+                ? "Подписание реестра…"
+                : "Signing registry…"
+              : ru
+                ? "Проверить реестр SASOK"
+                : "Verify SASOK registry"}
           </button>
         </div>
         {statusText && <p className="tiny">{statusText}</p>}

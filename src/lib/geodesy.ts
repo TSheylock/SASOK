@@ -73,6 +73,21 @@ export function bearingDegrees(from: Enu, to: Enu): number {
   return (deg + 360) % 360;
 }
 
+/** Great-circle distance on a sphere of radius WGS84_A. Use for labels, not local ENU placement. */
+export function surfaceDistanceMeters(
+  from: Pick<Geodetic, "lat" | "lon">,
+  to: Pick<Geodetic, "lat" | "lon">,
+): number {
+  const lat1 = from.lat * DEG;
+  const lat2 = to.lat * DEG;
+  const dLat = lat2 - lat1;
+  const dLon = (to.lon - from.lon) * DEG;
+  const sinLat = Math.sin(dLat / 2);
+  const sinLon = Math.sin(dLon / 2);
+  const a = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLon * sinLon;
+  return 2 * WGS84_A * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 /** Shows why global ECEF must not be stored as float32. */
 export function float32EcefErrorMeters(point: Geodetic): number {
   const exact = geodeticToEcef(point);
